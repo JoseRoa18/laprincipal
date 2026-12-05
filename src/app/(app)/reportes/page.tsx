@@ -1,4 +1,4 @@
-import { Boxes, ChartColumn, Clock, Gauge, PackageMinus, PackageX, Percent, ShoppingBag } from "lucide-react";
+import { Boxes, ChartColumn, ClipboardPen, Clock, Gauge, PackageMinus, PackageX, Percent, Scale, ShoppingBag, UsersRound } from "lucide-react";
 import Link from "next/link";
 import { PageHeader } from "@/components/app/page-header";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -35,6 +35,18 @@ const REPORTS = [
     icon: Percent,
   },
   {
+    href: "/reportes/resultado",
+    title: "Ganancia neta",
+    description: "Lo que queda después del costo de la mercancía y de los gastos del negocio, por tipo de gasto.",
+    icon: Scale,
+  },
+  {
+    href: "/reportes/duenos",
+    title: "Cuentas por dueño",
+    description: "Lo vendido, el costo y la ganancia de la mercancía de cada dueño, y lo que le queda en existencia.",
+    icon: UsersRound,
+  },
+  {
     href: "/reportes/sin-movimiento",
     title: "Sin movimiento",
     description: "Productos con existencia que llevan tiempo sin venderse y el dinero inmovilizado.",
@@ -52,6 +64,12 @@ const REPORTS = [
     description: "Sugerencia de compra agrupada por proveedor, en el módulo de Compras.",
     icon: ShoppingBag,
   },
+  {
+    href: "/compras/lo-que-piden",
+    title: "Lo que piden y no hay",
+    description: "Repuestos que los clientes pidieron y no había, del más pedido al menos, en el módulo de Compras.",
+    icon: ClipboardPen,
+  },
 ];
 
 export default async function ReportsPage() {
@@ -60,7 +78,7 @@ export default async function ReportsPage() {
 
   return (
     <div className="space-y-6">
-      <PageHeader title="Reportes" description="Ventas, inventario, velocidad de venta y margen del negocio." />
+      <PageHeader title="Reportes" description="Ventas, inventario, velocidad de venta, margen y ganancia del negocio." />
 
       <Card>
         <CardContent className="flex flex-wrap items-center justify-between gap-3">

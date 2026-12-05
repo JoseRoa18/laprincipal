@@ -4,10 +4,13 @@ import { reopenCashSessionAction } from "@/app/(app)/caja/actions";
 import { ConfirmButton } from "@/components/app/confirm-button";
 import { PageHeader } from "@/components/app/page-header";
 import { requireRole } from "@/lib/auth-guards";
+import { getDailySummaryData } from "@/modules/cash/application/daily-summary";
 import { getOpenCashSession } from "@/modules/cash/application/session";
 import { getSessionSummary } from "@/modules/cash/application/session-summary";
+import { buildDailySummaryMessage } from "@/modules/cash/domain/daily-summary";
 import { getCashSessionDetail, getLatestSession } from "@/modules/cash/infrastructure/queries";
 import { ClosingReport, type ReportData } from "@/modules/cash/ui/closing-report";
+import { DailySummaryCard } from "@/modules/cash/ui/daily-summary-card";
 import { PrintButton } from "@/modules/cash/ui/print-button";
 import { getCompanySettings } from "@/modules/settings/infrastructure/settings";
 
@@ -80,6 +83,8 @@ export default async function CashSessionPage({ params }: { params: Promise<{ id
     };
   }
 
+  const summaryMessage = buildDailySummaryMessage(await getDailySummaryData(id));
+
   let canReopen = false;
   if (isAdmin && detail.status === "closed") {
     const [latest, open] = await Promise.all([getLatestSession(detail.registerId), getOpenCashSession(undefined, detail.registerId)]);
@@ -111,6 +116,11 @@ export default async function CashSessionPage({ params }: { params: Promise<{ id
             ) : null}
           </>
         }
+      />
+      <DailySummaryCard
+        message={summaryMessage}
+        subject={`${company.name} · ${detail.status === "closed" ? "Cierre de caja" : "Corte parcial de caja"} ${detail.number ?? ""}`.trim()}
+        partial={detail.status !== "closed"}
       />
       <ClosingReport data={data} />
     </div>

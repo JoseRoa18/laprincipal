@@ -1,7 +1,7 @@
 "use client";
 
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { PauseCircle, TriangleAlert, UserRound, Wallet } from "lucide-react";
+import { ClipboardPen, PauseCircle, TriangleAlert, UserRound, Wallet } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -24,6 +24,8 @@ import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { formatMoney } from "@/lib/format";
 import { displayAmounts } from "@/modules/currency/domain/conversion";
+import type { MissingRequest } from "@/modules/requests/domain/forms";
+import { MissingRequestDialog } from "@/modules/requests/ui/missing-request-dialog";
 import type { CartCustomer } from "../../application/schemas";
 import { CartStoreProvider, cartTotals, exceedsDiscountLimit, posCartStore, quoteCartStore, supervisorIsValid, useCart, useCartStore } from "../cart-store";
 import { CartPanel } from "./cart-panel";
@@ -77,6 +79,12 @@ function PosInner({ config }: { config: PosConfig }) {
   const [heldOpen, setHeldOpen] = useState(false);
   const [sellerOpen, setSellerOpen] = useState(false);
   const [supervisorOpen, setSupervisorOpen] = useState(false);
+  // "No lo tenemos": what a customer asked for and the store does not have.
+  const [missing, setMissing] = useState<MissingRequest | null>(null);
+  const noteMissing = useCallback((request: MissingRequest) => {
+    if (isOffline()) toast.error("Sin conexión no se puede anotar. Anótalo cuando vuelva el internet.");
+    else setMissing(request);
+  }, []);
 
   const isSale = config.mode === "sale";
   const ratesBlocked = config.policies.requireRatesToSell && config.rates.missing.length > 0;
@@ -280,9 +288,14 @@ function PosInner({ config }: { config: PosConfig }) {
           )}
         </div>
         {isSale ? (
-          <Button type="button" variant="outline" size="sm" onClick={() => setHeldOpen(true)}>
-            <PauseCircle /> Ventas en espera {heldCount > 0 ? <Badge>{heldCount}</Badge> : null}
-          </Button>
+          <div className="flex flex-wrap items-center gap-2">
+            <Button type="button" variant="outline" size="sm" onClick={() => noteMissing({ description: "" })}>
+              <ClipboardPen /> No lo tenemos
+            </Button>
+            <Button type="button" variant="outline" size="sm" onClick={() => setHeldOpen(true)}>
+              <PauseCircle /> Ventas en espera {heldCount > 0 ? <Badge>{heldCount}</Badge> : null}
+            </Button>
+          </div>
         ) : null}
       </div>
 
@@ -325,7 +338,13 @@ function PosInner({ config }: { config: PosConfig }) {
         <>
           <div className="flex min-h-0 flex-1 flex-col gap-3 lg:flex-row">
             <section className="flex min-h-[40vh] min-w-0 flex-1 flex-col lg:min-h-0">
-              <ProductSearch priceListId={priceListId} rateVes={rateVes} onAdd={(p) => store.getState().addProduct(p)} handle={searchRef} />
+              <ProductSearch
+                priceListId={priceListId}
+                rateVes={rateVes}
+                onAdd={(p) => store.getState().addProduct(p)}
+                handle={searchRef}
+                onMissing={isSale ? noteMissing : undefined}
+              />
             </section>
             <aside className="flex min-h-0 w-full flex-col lg:w-[420px] xl:w-[460px]">
               <CartPanel
@@ -413,6 +432,14 @@ function PosInner({ config }: { config: PosConfig }) {
             }}
           />
           <SellerSwitchDialog open={sellerOpen} onOpenChange={setSellerOpen} config={config} />
+          <MissingRequestDialog
+            request={missing}
+            customer={customer ? { id: customer.id, name: customer.name } : null}
+            onClose={() => {
+              setMissing(null);
+              searchRef.current?.focus();
+            }}
+          />
           <SupervisorDialog
             open={supervisorOpen}
             onOpenChange={setSupervisorOpen}

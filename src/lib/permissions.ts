@@ -12,6 +12,7 @@ export type Permission =
   | "count_stock"
   | "purchases"
   | "cash"
+  | "expenses"
   | "reports"
   | "settings"
   | "manage_users";
@@ -28,6 +29,7 @@ export const PERMISSIONS: Record<Permission, UserRole[]> = {
   count_stock: ["admin", "warehouse"],
   purchases: ["admin", "warehouse"],
   cash: ["admin"],
+  expenses: ["admin"],
   reports: ["admin"],
   settings: ["admin"],
   manage_users: ["admin"],

@@ -1,14 +1,18 @@
 import ExcelJS from "exceljs";
-import { formatDateTime } from "@/lib/format";
+import { formatDate, formatDateTime } from "@/lib/format";
 import { STOCK_STATUS_LABEL } from "@/components/app/stock-status-badge";
 import type { RateSet } from "@/modules/currency/domain/conversion";
 import { fromUsd } from "@/modules/currency/domain/conversion";
+import type { ExpenseListRow, ExpensesSummary } from "@/modules/expenses/infrastructure/queries";
 import { MOVEMENT_TYPE_LABEL } from "@/modules/inventory/infrastructure/labels";
+import type { RequestsReport } from "@/modules/requests/infrastructure/queries";
 import { describeRange, formatDay } from "../domain/date-range";
 import type { AdjustmentsReport } from "./adjustments-report";
 import type { InventoryValuation } from "./inventory-report";
 import type { MarginReport } from "./margin-report";
+import type { NetResultReport } from "./net-result-report";
 import type { NoMovementReport } from "./no-movement-report";
+import type { OwnersReport } from "./owners-report";
 import type { SalesReport } from "./sales-report";
 import type { VelocityRow } from "./velocity-report";
 
@@ -322,6 +326,148 @@ export function adjustmentsSheets(report: AdjustmentsReport): Sheet[] {
         text("Nota", "notes", 30),
       ],
       rows: report.movements.map((m) => ({ ...m, date: formatDateTime(m.createdAt), typeLabel: MOVEMENT_TYPE_LABEL[m.type] })),
+    },
+  ];
+}
+
+export function ownersSheets(report: OwnersReport): Sheet[] {
+  const notes = ["Cuentas por dueño de la mercancía (el dueño es el que tiene el producto hoy)", describeRange(report.range)];
+  return [
+    {
+      name: "Vendido por dueño",
+      notes,
+      columns: [
+        text("Dueño", "name", 24),
+        qty("Unidades", "units"),
+        money("Vendido con IVA", "total"),
+        money("IVA", "tax"),
+        money("Vendido sin IVA", "revenue"),
+        money("Costo USD", "cost"),
+        money("Ganancia USD", "profit"),
+        pct("Ganancia %", "profitPct"),
+        pct("Parte de lo vendido %", "share"),
+        qty("Unidades sin costo", "unitsWithoutCost"),
+      ],
+      rows: [...report.owners, report.totals],
+    },
+    {
+      name: "Existencia por dueño",
+      notes: ["Lo que le queda a cada dueño (existencia de hoy)", `Generado el ${formatDateTime(new Date())}`],
+      columns: [
+        text("Dueño", "name", 24),
+        int("Productos", "stockProducts"),
+        qty("Unidades", "stockUnits"),
+        money("Valor al costo USD", "stockCost"),
+        money("Valor a precio de venta USD", "stockPrice"),
+        int("Productos sin costo", "stockWithoutCost"),
+      ],
+      rows: [...report.owners, report.totals],
+    },
+    {
+      name: "Por producto",
+      notes,
+      columns: [
+        text("Producto", "name", 40),
+        text("N.º de parte", "sku", 18),
+        text("Dueño", "ownerName", 20),
+        qty("Unidades", "units"),
+        money("Vendido con IVA", "total"),
+        money("Vendido sin IVA", "revenue"),
+        money("Costo USD", "cost"),
+        money("Ganancia USD", "profit"),
+      ],
+      rows: report.products,
+    },
+  ];
+}
+
+export function netResultSheets(report: NetResultReport): Sheet[] {
+  const notes = ["Ganancia neta (ingresos sin IVA, menos costo de lo vendido, menos gastos)", describeRange(report.range)];
+  return [
+    {
+      name: "Ganancia neta",
+      notes,
+      columns: [text("Concepto", "label", 44), money("USD", "value"), pct("% de los ingresos", "pct")],
+      rows: [
+        { label: "Ventas del período (con IVA)", value: report.salesTotal },
+        { label: "− IVA incluido en los precios", value: report.tax },
+        { label: "Ingresos sin IVA", value: report.revenue },
+        { label: "− Costo de lo vendido", value: report.cost },
+        { label: "Margen bruto", value: report.grossMargin, pct: report.grossMarginPct },
+        ...report.expenses.map((e) => ({ label: `− Gasto: ${e.name}`, value: e.amountUsd })),
+        { label: "Total de gastos", value: report.totalExpenses },
+        { label: "Ganancia neta", value: report.netProfit, pct: report.netMarginPct },
+        { label: "No restado: ajustes de inventario del período, a costo", value: report.adjustmentsNet },
+      ],
+    },
+    {
+      name: "Gastos por tipo",
+      notes,
+      columns: [text("Tipo de gasto", "name", 36), int("Gastos", "count"), money("Monto USD", "amountUsd"), pct("% de los gastos", "share")],
+      rows: [...report.expenses, { name: "Total", count: report.expenseCount, amountUsd: report.totalExpenses, share: report.expenses.length ? 100 : 0 }],
+    },
+  ];
+}
+
+export function expensesSheets(range: { from: string; to: string }, summary: ExpensesSummary, rows: ExpenseListRow[]): Sheet[] {
+  const notes = ["Gastos del negocio (en dólares, con la tasa del día de cada gasto)", describeRange(range)];
+  return [
+    {
+      name: "Por tipo",
+      notes,
+      columns: [text("Tipo de gasto", "name", 36), int("Gastos", "count"), money("Monto USD", "amountUsd"), pct("% del total", "share")],
+      rows: [...summary.byCategory, { name: "Total", count: summary.count, amountUsd: summary.totalUsd, share: summary.count ? 100 : 0 }],
+    },
+    {
+      name: "Detalle",
+      notes,
+      columns: [
+        text("Fecha", "date", 12),
+        text("Tipo de gasto", "categoryName", 30),
+        text("Detalle", "description", 36),
+        text("Moneda", "currencyCode", 8),
+        money("Monto", "amount"),
+        { header: "Tasa", key: "exchangeRate", kind: "qty", width: 12 },
+        money("Monto USD", "amountUsd"),
+        text("Pagado con", "paidWith", 18),
+        text("Registró", "createdByName", 20),
+      ],
+      rows: rows.map((r) => ({ ...r, date: formatDay(r.expenseDate), paidWith: r.paidFromDrawer ? `Caja ${r.sessionNumber ?? ""}`.trim() : "Otro medio" })),
+    },
+  ];
+}
+
+export function requestsSheets(range: { from: string; to: string }, report: RequestsReport): Sheet[] {
+  const notes = ["Lo que piden y no hay", describeRange(range)];
+  return [
+    {
+      name: "Lo más pedido",
+      notes,
+      columns: [
+        text("Repuesto", "label", 44),
+        text("N.º de parte", "sku", 18),
+        text("En el catálogo", "inCatalog", 14),
+        int("Veces", "times"),
+        qty("Unidades", "units"),
+        text("Última vez", "last", 12),
+        qty("Hay ahora", "stock"),
+      ],
+      rows: report.ranking.map((r) => ({ ...r, inCatalog: r.productId ? "Sí" : "No", last: formatDate(r.lastAt) })),
+    },
+    {
+      name: "Anotaciones",
+      notes,
+      columns: [
+        text("Fecha", "date", 16),
+        text("Pidieron", "description", 44),
+        text("N.º de parte", "sku", 18),
+        qty("Cantidad", "quantity"),
+        text("Nota", "notes", 36),
+        text("Cliente", "customerName", 26),
+        text("Teléfono", "customerPhone", 16),
+        text("Anotó", "createdByName", 20),
+      ],
+      rows: report.recent.map((r) => ({ ...r, date: formatDateTime(r.createdAt) })),
     },
   ];
 }

@@ -1,7 +1,7 @@
 import { Download, FileText } from "lucide-react";
 import { Button } from "@/components/ui/button";
 
-export type ReportKind = "sales" | "inventory" | "velocity" | "margin" | "no_movement" | "adjustments";
+export type ReportKind = "sales" | "inventory" | "velocity" | "margin" | "no_movement" | "adjustments" | "owners" | "net_result" | "expenses" | "requests";
 
 /** Links to the Excel and PDF exports of a report with its current filters. */
 export function ExportButton({

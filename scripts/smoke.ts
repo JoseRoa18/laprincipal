@@ -79,7 +79,25 @@ async function main() {
   results.push({ path: "POST login", status: cb.status, ok: hasSession, note: hasSession ? "session cookie set" : "no session cookie" });
 
   // Authenticated pages.
-  const pages = ["/inicio", "/sin-acceso", "/vender", "/ventas", "/productos", "/inventario", "/compras", "/clientes", "/caja", "/reportes", "/configuracion"];
+  const pages = [
+    "/inicio",
+    "/sin-acceso",
+    "/vender",
+    "/vender/consulta",
+    "/ventas",
+    "/productos",
+    "/inventario",
+    "/compras",
+    "/compras/lo-que-piden",
+    "/clientes",
+    "/caja",
+    "/gastos",
+    "/gastos/tipos",
+    "/reportes",
+    "/reportes/resultado",
+    "/reportes/duenos",
+    "/configuracion",
+  ];
   for (const path of pages) {
     const res = await request(path);
     const html = res.status === 200 ? await res.text() : "";

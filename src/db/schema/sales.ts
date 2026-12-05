@@ -198,6 +198,32 @@ export const saleReturns = pgTable(
   (t) => [index("sale_returns_sale_idx").on(t.saleId)],
 );
 
+/**
+ * A spare part a customer asked for and the store did not have: either it is
+ * not in the catalog (free text only) or it is and was out of stock
+ * (`productId`). The best signal of what to bring for a store without sales history.
+ */
+export const productRequests = pgTable(
+  "product_requests",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    /** What the customer asked for, as the seller typed it. */
+    description: text("description").notNull(),
+    /** Normalized description: the same request written with other capitals or accents counts together. */
+    matchKey: text("match_key").notNull(),
+    productId: uuid("product_id").references(() => products.id),
+    quantity: qty("quantity").notNull().default("1"),
+    /** Who asked, when known, to tell them once it arrives. */
+    customerId: uuid("customer_id").references(() => customers.id),
+    notes: text("notes"),
+    createdBy: uuid("created_by")
+      .notNull()
+      .references(() => users.id),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [index("product_requests_created_idx").on(t.createdAt), index("product_requests_product_idx").on(t.productId)],
+);
+
 export const saleReturnItems = pgTable(
   "sale_return_items",
   {

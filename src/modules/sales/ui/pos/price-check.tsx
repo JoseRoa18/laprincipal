@@ -1,6 +1,6 @@
 "use client";
 
-import { MapPin, Package, SearchCheck } from "lucide-react";
+import { ClipboardPen, MapPin, Package, SearchCheck } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { Badge } from "@/components/ui/badge";
@@ -11,6 +11,8 @@ import { D } from "@/lib/money";
 import { codeLabel } from "@/modules/catalog/domain/sku";
 import { ProductThumb } from "@/modules/catalog/ui/product-thumb";
 import { displayAmounts, type CurrencyInfo } from "@/modules/currency/domain/conversion";
+import type { MissingRequest } from "@/modules/requests/domain/forms";
+import { MissingRequestDialog } from "@/modules/requests/ui/missing-request-dialog";
 import type { PosProduct } from "../../application/schemas";
 import { fetchProducts, ProductSearch } from "./product-search";
 
@@ -34,6 +36,8 @@ export function PriceCheck({
   // Keyed by product so a new pick never shows the previous product's price.
   const [tech, setTech] = useState<{ productId: string; price: string } | null>(null);
   const techPrice = tech && tech.productId === product?.id ? tech.price : null;
+  // "No lo tenemos": what the customer asked for and the store does not have.
+  const [missing, setMissing] = useState<MissingRequest | null>(null);
 
   // The technician price comes from its own list (the search uses the public one).
   useEffect(() => {
@@ -52,7 +56,15 @@ export function PriceCheck({
 
   return (
     <div className="space-y-4">
-      <ProductSearch priceListId={publicListId} rateVes={rateSet.VES ?? null} onAdd={setProduct} allowUnpriced compact placeholder="Escanea o busca: nombre, número de parte, código…" />
+      <ProductSearch
+        priceListId={publicListId}
+        rateVes={rateSet.VES ?? null}
+        onAdd={setProduct}
+        allowUnpriced
+        compact
+        placeholder="Escanea o busca: nombre, número de parte, código…"
+        onMissing={setMissing}
+      />
 
       {product ? (
         <Card>
@@ -102,7 +114,12 @@ export function PriceCheck({
                     <span className="font-semibold tabular-nums">{formatQty(product.stockAvailable, product.unitDecimals)}</span> {product.unitSymbol} disponibles
                   </>
                 ) : (
-                  <span className="text-destructive font-medium">Agotado</span>
+                  <>
+                    <span className="text-destructive font-medium">Agotado</span>
+                    <Button type="button" variant="outline" size="sm" className="ml-1" onClick={() => setMissing({ description: product.name, productId: product.id })}>
+                      <ClipboardPen /> Anotar que lo pidieron
+                    </Button>
+                  </>
                 )}
               </span>
               {product.locationCode ? (
@@ -120,11 +137,17 @@ export function PriceCheck({
         </div>
       )}
 
-      <div className="flex justify-center">
+      <div className="flex flex-wrap justify-center gap-2">
+        <Button variant="outline" size="lg" onClick={() => setMissing({ description: "" })}>
+          <ClipboardPen data-icon="inline-start" />
+          No lo tenemos
+        </Button>
         <Button variant="outline" size="lg" render={<Link href="/vender" />}>
           Vender a un cliente
         </Button>
       </div>
+
+      <MissingRequestDialog request={missing} onClose={() => setMissing(null)} />
     </div>
   );
 }

@@ -61,6 +61,11 @@ erDiagram
   cash_sessions ||--o{ cash_movements : has
   cash_sessions ||--o{ sales : has
 
+  expense_categories ||--o{ expenses : classifies
+  cash_movements ||--o| expenses : "paid from the drawer"
+  products ||--o{ product_requests : "asked for"
+  customers ||--o{ product_requests : "asked by"
+
   document_series ||--o{ sales : numbers
   profiles ||--o{ audit_logs : writes
 ```
@@ -177,6 +182,8 @@ erDiagram
 
 **sale_return_items** — `id, return_id, sale_item_id, product_id, quantity, unit_price_usd, line_total_usd`.
 
+**product_requests** — `id, description, match_key, product_id, quantity, customer_id, notes, created_by, created_at` (migración `0015`). "Lo que piden y no hay": un repuesto que un cliente pidió y la tienda no tenía. `product_id` va cuando es un producto del catálogo que estaba agotado (la descripción toma su nombre); nulo cuando la tienda no lo maneja. `match_key` es la descripción sin mayúsculas ni acentos (`normalizeSearch`): el ranking agrupa por `product_id` o, si no hay, por `match_key`. `customer_id` es opcional (para avisarle cuando llegue). Sin `updated_at` ni borrado lógico: una anotación equivocada se quita (queda en auditoría `product_request.delete`).
+
 ---
 
 ## 9. Caja
@@ -190,6 +197,10 @@ erDiagram
 **cash_session_balances** — `id, session_id, currency_code, opening_amount, sales_cash, refunds_cash, movements_in, movements_out, expected_amount, counted_amount, difference, justification`. Una fila por moneda de efectivo (USD y COP).
 
 **cash_movements** — `id, session_id, type` (`in | out`), `currency_code, amount, reason, authorized_by, created_by, created_at`.
+
+**expense_categories** — `id, name unique, sort_order, is_active` (migración `0015`). Tipos de gasto del negocio. La migración carga diez: Alquiler, Sueldos y pagos al personal, Servicios, Fletes y transporte, Mantenimiento y reparaciones, Papelería y empaques, Impuestos y permisos, Comisiones bancarias, Publicidad, Otros gastos. Se desactivan, no se borran.
+
+**expenses** — `id, expense_date date, category_id, description, currency_code, amount, exchange_rate, amount_usd, cash_movement_id, created_by, deleted_at, deleted_by` (migración `0015`). Un gasto que no es mercancía. Se guarda en su moneda con la tasa vigente en `expense_date` y su equivalente en USD (sin tasa para ese día no se registra). `cash_movement_id` va cuando se pagó con efectivo de la caja: el gasto y el retiro (`cash_movements` tipo `out`, motivo `Gasto · <tipo>: <detalle>`) se escriben en la misma transacción y la fecha es la de hoy. Borrado lógico: si la caja con la que se pagó sigue abierta, se agrega un ingreso que devuelve el efectivo; si ya cerró, ese cierre no cambia. La mercancía comprada no es un gasto aquí: cuenta como costo cuando la pieza se vende.
 
 ---
 
@@ -215,3 +226,8 @@ erDiagram
 | Velocidad y sugerencia | Unitaria: ventana con días sin stock, clase ABC, semáforo |
 | Kardex inmutable | Integración: `UPDATE` y `DELETE` fallan |
 | Cierre de caja | Integración: esperado por moneda cuadra con pagos, reembolsos y movimientos |
+| Gasto pagado con la caja | Integración (`tests/expenses.test.ts`): escribe el retiro y baja el efectivo esperado; sin efectivo suficiente no guarda nada; al eliminarlo con la caja abierta el efectivo vuelve, con la caja cerrada el cierre no cambia |
+| Gasto en otra moneda | Integración: usa la tasa del día del gasto; sin tasa ese día se rechaza |
+| Ganancia neta | Unitaria e integración: ingresos sin IVA − costo de lo vendido − gastos; los gastos eliminados no cuentan |
+| Cuentas por dueño | Integración (`tests/owners-requests.test.ts`): vendido, costo y ganancia por dueño con devoluciones descontadas; el total coincide con el reporte de margen; existencia valorizada por dueño |
+| Lo que piden y no hay | Unitaria e integración: el mismo texto con otras mayúsculas o acentos cuenta junto; un producto del catálogo se agrupa por producto |

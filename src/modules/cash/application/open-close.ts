@@ -1,5 +1,5 @@
 import { and, count, eq, gt, max } from "drizzle-orm";
-import { db, type Db, type Tx } from "@/db/client";
+import { db, type Db, type DbOrTx, type Tx } from "@/db/client";
 import { auditLogs, cashMovements, cashSessionBalances, cashSessions } from "@/db/schema";
 import { AppError } from "@/lib/errors";
 import { formatMoney } from "@/lib/format";
@@ -8,6 +8,7 @@ import { writeAudit } from "@/modules/core/application/audit";
 import { getDefaultCashRegister } from "@/modules/core/application/context";
 import { isUniqueViolation } from "@/modules/core/application/db-errors";
 import { nextDocumentNumber } from "@/modules/core/application/numbering";
+import { inTransaction } from "@/modules/inventory/application/transaction";
 import { computeDifference, type ClosingSummary } from "../domain/summary";
 import { listCashCurrencies } from "../infrastructure/queries";
 import { getOpenCashSession } from "./session";
@@ -98,8 +99,9 @@ export interface MovementInput {
   authorizedBy?: string | null;
 }
 
-export async function addCashMovement(input: MovementInput, dbx: Db = db) {
-  return dbx.transaction(async (tx) => {
+/** `dbx` may be a transaction: an expense paid from the drawer writes both rows or none. */
+export async function addCashMovement(input: MovementInput, dbx: DbOrTx = db) {
+  return inTransaction(dbx, async (tx) => {
     const session = await lockSession(tx, input.sessionId);
     if (session.status !== "open") throw new AppError("INVALID_STATE", "La caja ya está cerrada.");
 

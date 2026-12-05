@@ -1,6 +1,6 @@
 "use client";
 
-import { Camera, PackageSearch, ScanBarcode, Search, X } from "lucide-react";
+import { Camera, ClipboardPen, PackageSearch, ScanBarcode, Search, X } from "lucide-react";
 import { useCallback, useEffect, useImperativeHandle, useRef, useState, type Ref } from "react";
 import { toast } from "sonner";
 import { Badge } from "@/components/ui/badge";
@@ -11,6 +11,7 @@ import { Spinner } from "@/components/ui/spinner";
 import { formatMoney, formatQty } from "@/lib/format";
 import { D } from "@/lib/money";
 import { cn } from "cn";
+import type { MissingRequest } from "@/modules/requests/domain/forms";
 import type { PosProduct } from "../../application/schemas";
 import { isNetworkError, isOffline, productsFromSnapshot, useOfflineStore } from "../offline/offline-store";
 import { BarcodeScanner } from "./barcode-scanner";
@@ -29,6 +30,8 @@ interface Props {
   placeholder?: string;
   /** Hide the empty results box while idle (the price check shows its own hint). */
   compact?: boolean;
+  /** "No lo tenemos": offered when the search finds nothing and on out-of-stock products. */
+  onMissing?: (request: MissingRequest) => void;
 }
 
 /** Server search, or the catalog saved on the device when there is no connection. */
@@ -57,7 +60,7 @@ export async function fetchProducts(params: Record<string, string>, signal?: Abo
  * the exact barcode is resolved first, then a single search hit, otherwise
  * the results are listed. Camera scanning uses html5-qrcode on demand.
  */
-export function ProductSearch({ priceListId, rateVes, onAdd, handle, allowUnpriced = false, placeholder, compact = false }: Props) {
+export function ProductSearch({ priceListId, rateVes, onAdd, handle, allowUnpriced = false, placeholder, compact = false, onMissing }: Props) {
   const inputRef = useRef<HTMLInputElement>(null);
   const [term, setTerm] = useState("");
   const [results, setResults] = useState<PosProduct[]>([]);
@@ -243,6 +246,12 @@ export function ProductSearch({ priceListId, rateVes, onAdd, handle, allowUnpric
                 <>
                   <PackageSearch className="size-8" />
                   <p>Sin resultados para “{term}”.</p>
+                  {onMissing ? (
+                    <Button type="button" variant="outline" size="lg" onClick={() => onMissing({ description: term.trim() })}>
+                      <ClipboardPen data-icon="inline-start" />
+                      Anotar que lo pidieron
+                    </Button>
+                  ) : null}
                 </>
               ) : (
                 <>
@@ -259,13 +268,13 @@ export function ProductSearch({ priceListId, rateVes, onAdd, handle, allowUnpric
                 const priced = hasPrice(p);
                 const bs = priced && rateVes ? D(p.priceUsd!).mul(rateVes) : null;
                 return (
-                  <li key={p.id} role="option" aria-selected={i === highlight} aria-disabled={!priced}>
+                  <li key={p.id} role="option" aria-selected={i === highlight} aria-disabled={!priced} className="flex items-stretch">
                     <button
                       type="button"
                       onClick={() => add(p)}
                       onMouseEnter={() => setHighlight(i)}
                       className={cn(
-                        "flex w-full items-center gap-3 px-3 py-2.5 text-left transition-colors hover:bg-muted/60 active:bg-muted",
+                        "flex min-w-0 flex-1 items-center gap-3 px-3 py-2.5 text-left transition-colors hover:bg-muted/60 active:bg-muted",
                         i === highlight && "bg-muted/60",
                         !priced && "opacity-60",
                       )}
@@ -298,6 +307,17 @@ export function ProductSearch({ priceListId, rateVes, onAdd, handle, allowUnpric
                         {bs ? <span className="text-muted-foreground block text-xs tabular-nums">{formatMoney(bs, "VES")}</span> : null}
                       </span>
                     </button>
+                    {out && onMissing ? (
+                      <button
+                        type="button"
+                        onClick={() => onMissing({ description: p.name, productId: p.id })}
+                        aria-label={`Anotar que pidieron ${p.name}`}
+                        className="text-muted-foreground hover:bg-muted hover:text-foreground flex w-20 shrink-0 flex-col items-center justify-center gap-1 border-l px-2 text-center text-xs leading-tight transition-colors"
+                      >
+                        <ClipboardPen className="size-4" aria-hidden="true" />
+                        Lo pidieron
+                      </button>
+                    ) : null}
                   </li>
                 );
               })}

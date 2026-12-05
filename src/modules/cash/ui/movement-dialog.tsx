@@ -26,9 +26,12 @@ export function MovementDialog({
   currencies,
   admins,
   requiresAuthorization,
+  expenseCategories = [],
 }: {
   type: "in" | "out";
   currencies: MovementCurrency[];
+  /** Withdrawals: expense types, so the money that pays an expense is also registered in Gastos. */
+  expenseCategories?: Array<{ id: string; name: string }>;
   /** Active admins with a PIN (only needed when `requiresAuthorization`). */
   admins: Array<{ id: string; name: string }>;
   /** Sellers need an admin PIN to withdraw cash. */
@@ -49,16 +52,17 @@ export function MovementDialog({
     formState: { errors },
   } = useForm<MovementForm>({
     resolver: zodResolver(movementSchema),
-    defaultValues: { type, currencyCode: currencies[0]?.code ?? "USD", amount: "", reason: "", adminId: admins[0]?.id ?? "", pin: "" },
+    defaultValues: { type, currencyCode: currencies[0]?.code ?? "USD", amount: "", reason: "", expenseCategoryId: "", adminId: admins[0]?.id ?? "", pin: "" },
   });
   const currencyCode = watch("currencyCode");
   const symbol = currencies.find((c) => c.code === currencyCode)?.symbol ?? "";
+  const isExpense = isOut && Boolean(watch("expenseCategoryId"));
 
   const onSubmit = handleSubmit((data) => {
     startTransition(async () => {
       const result = await addCashMovementAction(data);
       if (result.ok) {
-        toast.success(isOut ? "Retiro registrado" : "Ingreso registrado");
+        toast.success(isExpense ? "Retiro registrado y anotado en Gastos" : isOut ? "Retiro registrado" : "Ingreso registrado");
         reset();
         setOpen(false);
         router.refresh();
@@ -86,7 +90,7 @@ export function MovementDialog({
           <DialogHeader>
             <DialogTitle>{isOut ? "Retiro de efectivo" : "Ingreso de efectivo"}</DialogTitle>
             <DialogDescription>
-              {isOut ? "Dinero que sale de la caja (pagos, depósitos, cambio para otra caja)." : "Dinero que entra a la caja sin ser una venta (sencillo, reposición de fondo)."}
+              {isOut ? "Dinero que sale de la caja (gastos, depósitos, cambio para otra caja)." : "Dinero que entra a la caja sin ser una venta (sencillo, reposición de fondo)."}
             </DialogDescription>
           </DialogHeader>
           <input type="hidden" {...register("type")} />
@@ -107,9 +111,28 @@ export function MovementDialog({
               <FieldError errors={[errors.amount]} />
             </Field>
           </div>
+          {isOut && expenseCategories.length > 0 ? (
+            <Field>
+              <FieldLabel htmlFor="mv-expense">¿Es un gasto del negocio?</FieldLabel>
+              <NativeSelect className="w-full" id="mv-expense" {...register("expenseCategoryId")}>
+                <NativeSelectOption value="">No, solo sale efectivo (depósito, cambio…)</NativeSelectOption>
+                {expenseCategories.map((c) => (
+                  <NativeSelectOption key={c.id} value={c.id}>
+                    Sí: {c.name}
+                  </NativeSelectOption>
+                ))}
+              </NativeSelect>
+              <FieldDescription>Si eliges un tipo, el retiro también queda anotado en Gastos y cuenta en la ganancia neta.</FieldDescription>
+            </Field>
+          ) : null}
           <Field data-invalid={Boolean(errors.reason) || undefined}>
-            <FieldLabel htmlFor={`mv-reason-${type}`}>Motivo</FieldLabel>
-            <Input id={`mv-reason-${type}`} placeholder={isOut ? "Ej. Pago a proveedor" : "Ej. Sencillo para vueltos"} aria-invalid={Boolean(errors.reason)} {...register("reason")} />
+            <FieldLabel htmlFor={`mv-reason-${type}`}>{isExpense ? "Detalle del gasto" : "Motivo"}</FieldLabel>
+            <Input
+              id={`mv-reason-${type}`}
+              placeholder={isExpense ? "Ej. Flete de la mercancía" : isOut ? "Ej. Depósito en el banco" : "Ej. Sencillo para vueltos"}
+              aria-invalid={Boolean(errors.reason)}
+              {...register("reason")}
+            />
             <FieldError errors={[errors.reason]} />
           </Field>
           {needsPin ? (

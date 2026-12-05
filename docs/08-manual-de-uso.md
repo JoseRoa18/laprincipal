@@ -18,6 +18,7 @@ Cada persona entra con su correo y contraseña. El PIN de 4 dígitos sirve para 
 3. Revisar las referencias de Pago Móvil, punto de venta, Zelle y Binance.
 4. Si hay diferencia, escribir el motivo. "Cerrar caja" e imprimir el cierre.
 5. Si se vende algo después de registrar el conteo, la app pide contar otra vez.
+6. Al cerrar aparece el "Resumen del día para los dueños". "Enviar por WhatsApp" abre WhatsApp con el mensaje ya escrito: elige a quién mandarlo (una persona o el grupo de los dueños) y toca enviar. También se puede mandar por correo o copiar. Trae las ventas, lo cobrado por método, el efectivo contado con lo que falta o sobra, los retiros, los gastos, lo que hay que comprar y lo que pidieron y no había. Se puede volver a enviar después desde Caja → Historial → ese cierre.
 
 ---
 
@@ -34,6 +35,8 @@ El vendedor solo vende: al entrar ve la pantalla Vender y puede consultar Produc
 **Atender a dos clientes a la vez:** "Poner en espera" guarda la venta con un nombre; se recupera desde "Ventas en espera".
 
 **Cliente:** en el carrito, "Consumidor final" → buscar o crear el cliente. Si es técnico, sale su precio.
+
+**Si piden algo que no hay:** toca "No lo tenemos" (en Vender y en Consultar precio), escribe qué pidieron y "Anotar". Si lo buscaste y no salió nada, "Anotar que lo pidieron" ya trae lo que escribiste. Si el producto existe pero está agotado, toca "Lo pidieron" a su lado. Son dos toques y no vende ni reserva nada: queda en una lista para que el administrador decida qué comprar. Necesita conexión.
 
 **Descuentos:** hasta el porcentaje permitido a tu rol. Si es mayor, la app pide el PIN de un administrador.
 
@@ -70,6 +73,16 @@ El vendedor solo vende: al entrar ve la pantalla Vender y puede consultar Produc
 ## Administrador
 
 - **Qué comprar:** Compras → Qué comprar. Lista por proveedor con la cantidad sugerida según la velocidad de venta; se exporta a Excel para enviar al proveedor. Los primeros 30 días usa los mínimos manuales de cada producto; después calcula solo.
+- **Lo que piden y no hay:** Compras → Lo que piden y no hay. Arriba, lo más pedido (cuántas veces, si es un producto que ya manejas y si hay ahora); abajo, cada anotación con el cliente y su WhatsApp para avisarle cuando llegue. El papelero quita una anotación hecha por error.
+- **Gastos:** Gastos → Registrar gasto. Elige el tipo (alquiler, sueldos, servicios, fletes…), con qué se pagó, la moneda y el monto.
+  - "Con efectivo de la caja": el dinero sale de la caja abierta como un retiro de hoy, así el cierre cuadra.
+  - "Con otro medio" (transferencia, pago móvil, Zelle, dinero que no estaba en la caja): no toca la caja y puedes poner la fecha en que se pagó.
+  - Si ya estás en Caja haciendo un retiro, en "¿Es un gasto del negocio?" elige el tipo y queda anotado en Gastos de una vez. No lo registres dos veces.
+  - Un depósito al banco o cambio para otra caja no es un gasto: déjalo en "No, solo sale efectivo".
+  - La mercancía que compras tampoco va aquí: se registra en Compras → Entradas.
+  - Los tipos se cambian en Gastos → Tipos de gasto.
+- **Ganancia neta:** Reportes → Ganancia neta. Lo vendido sin IVA, menos lo que costó esa mercancía, menos los gastos del período. Si un producto se vendió sin costo cargado, la ganancia sale más alta de lo real.
+- **Cuentas por dueño:** Reportes → Cuentas por dueño. Para cada dueño de mercancía (Teo, José/Juan): lo que se vendió de lo suyo en el período, lo que costó y la ganancia, y cuánto le queda hoy en existencia. Cuenta como dueño el que tiene el producto hoy en su ficha. Los gastos del negocio no se reparten entre dueños.
 - **Reportes:** ventas por día, producto, vendedor y método de pago; inventario valorizado; velocidad y clasificación ABC; margen; productos sin movimiento; ajustes y mermas (pérdidas por motivo y por producto). Todo se exporta a Excel y a PDF.
 - **Volver:** todas las pantallas internas tienen arriba un enlace "← Volver a …" a la pantalla anterior.
 - **Usuarios:** Configuración → Usuarios: crear vendedores y almacenistas con su rol, contraseña y PIN. Desactivar cuando alguien se va.

@@ -5,11 +5,13 @@ import { z } from "zod";
 import { parseInput, runAction } from "@/lib/action";
 import { assertRole } from "@/lib/auth-guards";
 import { AppError } from "@/lib/errors";
+import { businessDate } from "@/lib/format";
 import { verifyUserPin } from "@/modules/auth/application/pin";
 import { getUserById } from "@/modules/auth/infrastructure/users";
 import { addCashMovement, closeCashSession, openCashSession, registerCashCount, reopenCashSession } from "@/modules/cash/application/open-close";
 import { getOpenCashSession } from "@/modules/cash/application/session";
 import { closeSessionSchema, movementSchema, openSessionSchema, registerCountSchema, toAmount } from "@/modules/cash/domain/forms";
+import { createExpense } from "@/modules/expenses/application/expenses";
 
 function revalidateCash(sessionId?: string) {
   revalidatePath("/caja");
@@ -50,6 +52,24 @@ export async function addCashMovementAction(input: unknown) {
       const ok = await verifyUserPin(admin.id, data.pin, user.id);
       if (!ok) throw new AppError("FORBIDDEN", "PIN incorrecto.", { fields: { pin: "PIN incorrecto" } });
       authorizedBy = admin.id;
+    }
+
+    // A withdrawal that pays a business expense is registered as that expense, which writes the withdrawal itself.
+    if (data.type === "out" && data.expenseCategoryId) {
+      const expense = await createExpense({
+        userId: user.id,
+        categoryId: data.expenseCategoryId,
+        expenseDate: businessDate(),
+        currencyCode: data.currencyCode,
+        amount: toAmount(data.amount),
+        description: data.reason,
+        paidFrom: "drawer",
+        authorizedBy,
+      });
+      revalidateCash(session.id);
+      revalidatePath("/gastos");
+      revalidatePath("/reportes/resultado");
+      return { id: expense.cashMovementId ?? expense.id };
     }
 
     const row = await addCashMovement({

@@ -2,25 +2,33 @@ import { NextResponse, type NextRequest } from "next/server";
 import { can, getSessionUser } from "@/lib/auth-guards";
 import { businessDate } from "@/lib/format";
 import { getRatesSnapshot } from "@/modules/currency/infrastructure/rates";
+import { getExpensesSummary, listExpenses } from "@/modules/expenses/infrastructure/queries";
 import type { AbcClass, StockStatus } from "@/modules/inventory/domain/velocity";
 import { parseDateRange } from "@/modules/reporting/domain/date-range";
 import { getAdjustmentsReport } from "@/modules/reporting/infrastructure/adjustments-report";
 import {
   adjustmentsSheets,
   buildWorkbook,
+  expensesSheets,
   inventorySheets,
   marginSheets,
+  netResultSheets,
   noMovementSheets,
+  ownersSheets,
+  requestsSheets,
   salesSheets,
   velocitySheets,
   type Sheet,
 } from "@/modules/reporting/infrastructure/excel";
 import { getInventoryValuation, type InventorySort } from "@/modules/reporting/infrastructure/inventory-report";
 import { getMarginReport } from "@/modules/reporting/infrastructure/margin-report";
+import { getNetResultReport } from "@/modules/reporting/infrastructure/net-result-report";
 import { getNoMovementReport } from "@/modules/reporting/infrastructure/no-movement-report";
+import { getOwnersReport } from "@/modules/reporting/infrastructure/owners-report";
 import { getSalesReport } from "@/modules/reporting/infrastructure/sales-report";
 import { getVelocityReport, STATUS_ORDER, type VelocitySort } from "@/modules/reporting/infrastructure/velocity-report";
 import { buildReportPdf } from "@/modules/reporting/infrastructure/report-pdf";
+import { getRequestsReport } from "@/modules/requests/infrastructure/queries";
 import { getCompanySettings, getStatsSettings } from "@/modules/settings/infrastructure/settings";
 
 export const maxDuration = 60;
@@ -34,7 +42,7 @@ function oneOf<T extends string>(value: string | null, allowed: readonly T[]): T
 /**
  * Excel or PDF export of a report with its current filters:
  *   /api/reports/export?report=sales&from=2026-09-01&to=2026-09-08&format=pdf
- *   report = sales | inventory | velocity | margin | no_movement | adjustments
+ *   report = sales | inventory | velocity | margin | no_movement | adjustments | owners | net_result | expenses | requests
  *   format = xlsx (default) | pdf
  */
 export async function GET(req: NextRequest) {
@@ -96,6 +104,33 @@ export async function GET(req: NextRequest) {
         const range = parseDateRange(params, today);
         sheets = adjustmentsSheets(await getAdjustmentsReport(range, { movementLimit: 100_000 }));
         filename = `ajustes_y_mermas_${range.from}_${range.to}.xlsx`;
+        break;
+      }
+      case "owners": {
+        const range = parseDateRange(params, today);
+        sheets = ownersSheets(await getOwnersReport(range));
+        filename = `cuentas_por_dueno_${range.from}_${range.to}.xlsx`;
+        break;
+      }
+      case "net_result": {
+        const range = parseDateRange(params, today);
+        sheets = netResultSheets(await getNetResultReport(range));
+        filename = `ganancia_neta_${range.from}_${range.to}.xlsx`;
+        break;
+      }
+      case "expenses": {
+        const range = parseDateRange(params, today);
+        const tipo = sp.get("tipo");
+        const categoryId = tipo && /^[0-9a-f-]{36}$/i.test(tipo) ? tipo : undefined;
+        const [summary, list] = await Promise.all([getExpensesSummary(range), listExpenses(range, { categoryId, limit: 100_000 })]);
+        sheets = expensesSheets(range, summary, list.rows);
+        filename = `gastos_${range.from}_${range.to}.xlsx`;
+        break;
+      }
+      case "requests": {
+        const range = parseDateRange(params, today, "last_30");
+        sheets = requestsSheets(range, await getRequestsReport(range, { rankLimit: 100_000, recentLimit: 100_000 }));
+        filename = `lo_que_piden_y_no_hay_${range.from}_${range.to}.xlsx`;
         break;
       }
       default:

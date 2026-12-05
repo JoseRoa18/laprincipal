@@ -31,6 +31,8 @@ export const movementSchema = z.object({
   currencyCode: z.string().min(3, "Elige la moneda"),
   amount: positiveAmountString,
   reason: z.string().trim().min(3, "Escribe el motivo").max(200, "Máximo 200 caracteres"),
+  /** Withdrawals only: the money went to a business expense of this type (empty: it is not an expense). */
+  expenseCategoryId: z.string().optional(),
   /** Admin that authorizes a withdrawal made by a seller. */
   adminId: z.string().optional(),
   pin: z.string().optional(),

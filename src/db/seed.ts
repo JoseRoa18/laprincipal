@@ -125,6 +125,23 @@ async function main() {
     ])
     .onConflictDoNothing();
 
+  // --- Expense types (same list the migration 0015 loads) ---
+  await db
+    .insert(s.expenseCategories)
+    .values([
+      { name: "Alquiler", sortOrder: 1 },
+      { name: "Sueldos y pagos al personal", sortOrder: 2 },
+      { name: "Servicios (luz, agua, internet)", sortOrder: 3 },
+      { name: "Fletes y transporte", sortOrder: 4 },
+      { name: "Mantenimiento y reparaciones", sortOrder: 5 },
+      { name: "Papelería y empaques", sortOrder: 6 },
+      { name: "Impuestos y permisos", sortOrder: 7 },
+      { name: "Comisiones bancarias", sortOrder: 8 },
+      { name: "Publicidad", sortOrder: 9 },
+      { name: "Otros gastos", sortOrder: 99 },
+    ])
+    .onConflictDoNothing();
+
   // --- Payment methods ---
   await db
     .insert(s.paymentMethods)

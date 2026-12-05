@@ -20,6 +20,9 @@ import { completeSaleSchema, createQuoteSchema, customerDocLookupSchema, holdSal
 import { issueSupervisorToken, verifySupervisorToken } from "@/modules/sales/application/supervisor-token";
 import type { CustomerInput } from "@/modules/customers/domain/schema";
 import { createQuickCustomer, findCartCustomerByDocument } from "@/modules/sales/infrastructure/customers-lookup";
+import { toAmount } from "@/modules/cash/domain/forms";
+import { recordProductRequest } from "@/modules/requests/application/requests";
+import { productRequestSchema } from "@/modules/requests/domain/forms";
 
 async function sellerContext() {
   const user = await assertRole("admin", "seller");
@@ -138,5 +141,23 @@ export async function findCustomerByDocAction(input: unknown) {
     await assertRole("admin", "seller");
     const { docType, docNumber } = parseInput(customerDocLookupSchema, input);
     return findCartCustomerByDocument(docType, docNumber);
+  });
+}
+
+/** "No lo tenemos": notes what a customer asked for, so the owner knows what to bring. */
+export async function recordProductRequestAction(input: unknown) {
+  return runAction(async () => {
+    const { seller } = await sellerContext();
+    const data = parseInput(productRequestSchema, input);
+    const row = await recordProductRequest({
+      userId: seller.id,
+      description: data.description,
+      quantity: toAmount(data.quantity),
+      notes: data.notes ?? null,
+      productId: data.productId ?? null,
+      customerId: data.customerId ?? null,
+    });
+    revalidatePath("/compras/lo-que-piden");
+    return { id: row.id, description: row.description };
   });
 }

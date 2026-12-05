@@ -17,6 +17,7 @@ import { MovementDialog } from "@/modules/cash/ui/movement-dialog";
 import { OpenSessionForm } from "@/modules/cash/ui/open-session-form";
 import { SessionClock } from "@/modules/cash/ui/session-clock";
 import { getDefaultCashRegister } from "@/modules/core/application/context";
+import { listExpenseCategories } from "@/modules/expenses/infrastructure/queries";
 
 export const metadata = { title: "Caja" };
 
@@ -65,7 +66,7 @@ export default async function CashPage() {
     );
   }
 
-  const summary = await getSessionSummary(session.id);
+  const [summary, expenseCategories] = await Promise.all([getSessionSummary(session.id), listExpenseCategories({ activeOnly: true })]);
   const admins = isAdmin ? [] : await listAuthorizingAdmins();
   const movementCurrencies = summary.currencies.map((c) => ({ code: c.code, symbol: c.symbol }));
 
@@ -205,12 +206,18 @@ export default async function CashPage() {
           <h2 className="text-base font-semibold">Ingresos y retiros</h2>
           <div className="flex gap-2">
             <MovementDialog type="in" currencies={movementCurrencies} admins={admins} requiresAuthorization={!isAdmin} />
-            <MovementDialog type="out" currencies={movementCurrencies} admins={admins} requiresAuthorization={!isAdmin} />
+            <MovementDialog
+              type="out"
+              currencies={movementCurrencies}
+              admins={admins}
+              requiresAuthorization={!isAdmin}
+              expenseCategories={expenseCategories.map((c) => ({ id: c.id, name: c.name }))}
+            />
           </div>
         </div>
         {summary.session.movements.length === 0 ? (
           <p className="text-muted-foreground rounded-xl border border-dashed p-4 text-sm">
-            Sin movimientos. Usa Ingreso para meter efectivo que no viene de una venta y Retiro para sacar dinero de la caja.
+            Sin movimientos. Usa Ingreso para meter efectivo que no viene de una venta y Retiro para sacar dinero de la caja; si el retiro paga un gasto, elige el tipo y queda anotado en Gastos.
           </p>
         ) : (
           <div className="rounded-xl border">

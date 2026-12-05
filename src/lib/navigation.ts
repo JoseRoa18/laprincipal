@@ -2,6 +2,7 @@ import type { LucideIcon } from "lucide-react";
 import {
   Boxes,
   ChartColumn,
+  HandCoins,
   House,
   Package,
   Receipt,
@@ -34,12 +35,13 @@ export const NAV_ITEMS: NavItem[] = [
   { href: "/compras", label: "Compras", icon: Truck, roles: ["admin", "warehouse"] },
   { href: "/clientes", label: "Clientes", icon: Users, roles: ["admin"] },
   { href: "/caja", label: "Caja", icon: Wallet, roles: ["admin"] },
+  { href: "/gastos", label: "Gastos", icon: HandCoins, roles: ["admin"] },
   { href: "/reportes", label: "Reportes", icon: ChartColumn, roles: ["admin"] },
   { href: "/configuracion", label: "Configuración", icon: Settings, roles: ["admin"] },
 ];
 
 /** Phone bottom bar: each role gets its four most used destinations (in this priority); the rest go to "Más". */
-const MOBILE_PRIORITY = ["/vender", "/inicio", "/productos", "/inventario", "/compras", "/ventas", "/caja", "/clientes", "/reportes", "/configuracion"];
+const MOBILE_PRIORITY = ["/vender", "/inicio", "/productos", "/inventario", "/compras", "/ventas", "/caja", "/gastos", "/clientes", "/reportes", "/configuracion"];
 const MOBILE_BAR_SIZE = 4;
 
 export function mobileNavForRole(role: UserRole): { bar: NavItem[]; more: NavItem[] } {
